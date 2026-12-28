@@ -247,7 +247,55 @@ footer{background:#1f2937;color:#d1d5db;padding:26px 18px;margin-top:40px}
 </tr>
 </table>
 </div>
+<!-- GRÁFICA EN VIVO WINDGURU (AUTO-ESCALABLE) -->
+<div class="current-table">
+    <div style="background:#f3f4f6;color:#374151;font-weight:700;padding:14px;text-align:center;font-size:18px;border-bottom:1px solid #e5e7eb;">
+        Viento y datos en tiempo real (Windguru)
+    </div>
+    <div class="windguru-wrap" id="wg-box">
+        <div class="windguru-scaler" id="wg-scale">
+            <script id="wglive_17160_1798479645961">
+            (function (window, document) {
+              var loader = function () {
+                var arg = ["spot=17160","uid=wglive_17160_1798479645961","direct=1","wj=kmh","tj=c","avg_min=5","w=600","gsize=350","msize=350","m=3","show=n,g,c,f,m"];
+                var script = document.createElement("script");
+                var tag = document.getElementsByTagName("script")[0];
+                script.src = "https://" + "www." + "windguru" + ".cz" + "/js/wglive.php?" + (arg.join("&"));
+                tag.parentNode.insertBefore(script, tag);
+              };
+              window.addEventListener ? window.addEventListener("load", loader, false) : window.attachEvent("onload", loader);
+            })(window, document);
+            </script>
+        </div>
+    </div>
+</div>
 
+<script>
+function ajustarWindguru() {
+    var box = document.getElementById('wg-box');
+    var scaler = document.getElementById('wg-scale');
+    if (!box || !scaler) return;
+    var anchoDisponible = box.clientWidth;
+    var anchoOriginal = 600;
+    var altoOriginal = 460;
+    
+    if (anchoDisponible < anchoOriginal) {
+        var escala = anchoDisponible / anchoOriginal;
+        scaler.style.transform = 'scale(' + escala + ')';
+        scaler.style.margin = '0';
+        box.style.height = (altoOriginal * escala) + 'px';
+    } else {
+        scaler.style.transform = 'scale(1)';
+        scaler.style.margin = '0 auto';
+        box.style.height = altoOriginal + 'px';
+    }
+}
+window.addEventListener('load', ajustarWindguru);
+window.addEventListener('resize', ajustarWindguru);
+</script>
+
+
+    
 
 <!-- OBSERVACIÓN Y RADAR -->
 <div class="current-table">
@@ -284,44 +332,11 @@ footer{background:#1f2937;color:#d1d5db;padding:26px 18px;margin-top:40px}
   <br><br>
 
 
-
-
         
     </td>
 </tr>
 </table>
 </div>
-    
-<!-- METEOGRAMA Y PREVISIÓN -->
-<div class="current-table">
-<table>
-<tr>
-    <th>Meteograma y previsi&oacute;n</th>
-</tr>
-<tr>
-    <td style="padding:15px; text-align:center;">
-
-<div><script id="wglive_17160_1798479645961">
-(function (window, document) {
-  var loader = function () {
-    var arg = ["spot=17160","uid=wglive_17160_1798479645961","direct=1","wj=kmh","tj=c","avg_min=5","w=600","gsize=400","msize=400","m=3","show=n,g,c,f,m"];
-    var script = document.createElement("script");
-    var tag = document.getElementsByTagName("script")[0];
-    script.src = "https://www.windguru.cz/js/wglive.php?"+(arg.join("&"));
-    tag.parentNode.insertBefore(script, tag);
-  };
-  window.addEventListener ? window.addEventListener("load", loader, false) : window.attachEvent("onload", loader);
-})(window, document);
-</script></div>
-
-
-
-        
-    </td>
-</tr>
-</table>
-</div>
-
     
 
 <!-- LA ESTACIÓN -->
