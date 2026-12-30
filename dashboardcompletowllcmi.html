@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Meteorológico - Cullera</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f1f5f9;
+            margin: 0;
+            padding: 12px;
+            display: block; 
+            box-sizing: border-box;
+        }
+        @media (min-width: 768px) { body { padding: 24px; } }
+        
+        .container {
+            width: 100%;
+            max-width: 1024px;
+            margin: 0 auto;
+            background-color: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(12px);
+            border-radius: 16px;
+            border: 1px solid rgba(71, 85, 105, 0.5);
+            padding: 20px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            box-sizing: border-box;
+        }
+        
+        .header {
+            display: flex;
+            flex-direction: column;
+            border-bottom: 1px solid rgba(71, 85, 105, 0.6);
+            padding-bottom: 16px;
+            margin-bottom: 24px;
+            gap: 8px;
+        }
+        @media (min-width: 640px) {
+            .header { flex-direction: row; justify-content: space-between; align-items: center; }
+        }
+        
+        .title { font-size: 24px; font-weight: 700; color: #ffffff; margin: 0; display: flex; align-items: center; gap: 8px; }
+        .indicator { width: 12px; height: 12px; background-color: #10b981; border-radius: 50%; display: inline-block; }
+        .station { font-family: monospace; font-size: 12px; color: #94a3b8; margin: 4px 0 0 0; text-transform: uppercase; }
+        .update-box { font-size: 12px; color: #94a3b8; text-transform: uppercase; font-weight: 600; }
+        .update-time { font-size: 14px; color: #e2e8f0; font-weight: 500; margin: 4px 0 0 0; }
+
+        .grid-4 { 
+            display: grid; 
+            grid-template-columns: 1fr; 
+            gap: 16px; 
+            margin-bottom: 24px; 
+        }
+        @media (min-width: 480px) { .grid-4 { grid-template-columns: repeat(2, 1fr); } }
+        @media (min-width: 768px) { .grid-4 { grid-template-columns: repeat(4, 1fr); } }
+        
+        .card-main { 
+            border-radius: 12px; 
+            padding: 20px; 
+            border: 1px solid rgba(255,255,255,0.1); 
+            display: flex; 
+            flex-direction: column; 
+            justify-content: space-between; 
+            min-height: 110px; 
+            box-sizing: border-box;
+        }
+        
+        .card-label { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .label-temp { color: #fde047; } 
+        .label-hum { color: #f472b6; }
+        .label-wind { color: #93c5fd; } 
+        .label-bar { color: #6ee7b7; }
+        .label-sun { color: #fbbf24; }
+        .label-rain { color: #38bdf8; }
+        .label-et { color: #a78bfa; }
+        
+        .value-large { font-size: 36px; font-weight: 700; color: #ffffff; letter-spacing: -1px; margin-top: 12px; display: block; }
+        .unit { font-size: 18px; font-weight: 500; }
+        .badge { font-size: 12px; font-weight: 700; background-color: rgba(59,130,246,0.2); color: #93c5fd; border-radius: 4px; font-family: monospace; margin-left: 6px; padding: 2px 6px; vertical-align: middle; }
+
+        .ext-row { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; }
+        .ext-val { font-size: 24px; font-weight: 700; color: #ffffff; letter-spacing: -0.5px; }
+        .ext-time { font-family: monospace; font-size: 12px; color: #94a3b8; background: rgba(15, 23, 42, 0.5); padding: 2px 6px; border-radius: 4px; }
+        .ext-tag-max { color: #fca5a5; font-size: 11px; font-weight: 700; margin-right: 4px; }
+        .ext-tag-min { color: #7dd3fc; font-size: 11px; font-weight: 700; margin-right: 4px; }
+
+        .card-temp, .card-dew, .card-chill, .card-heat { background: linear-gradient(135deg, rgba(245,158,11,0.1), rgba(234,88,12,0.1)); border-color: rgba(245,158,11,0.2); }
+        .card-hum { background: linear-gradient(135deg, rgba(236,72,153,0.1), rgba(219,39,119,0.1)); border-color: rgba(236,72,153,0.2); }
+        .card-wind, .card-wind-avg { background: linear-gradient(135deg, rgba(59,130,246,0.1), rgba(79,70,229,0.1)); border-color: rgba(59,130,246,0.2); }
+        .card-bar { background: linear-gradient(135deg, rgba(16,185,129,0.1), rgba(13,148,136,0.1)); border-color: rgba(16,185,129,0.2); }
+        .card-sun, .card-uv { background: linear-gradient(135deg, rgba(217,119,6,0.1), rgba(251,191,36,0.1)); border-color: rgba(217,119,6,0.2); }
+        .card-rain, .card-rain-rate, .card-rain-storm, .card-rain-totals { background: linear-gradient(135deg, rgba(14,165,233,0.1), rgba(2,132,199,0.1)); border-color: rgba(14,165,233,0.2); }
+        .card-et, .card-et-totals { background: linear-gradient(135deg, rgba(139,92,246,0.1), rgba(109,40,217,0.1)); border-color: rgba(139,92,246,0.2); }
+        
+        .section-subtitle { font-size: 14px; font-weight: 700; color: #cbd5e1; text-transform: uppercase; letter-spacing: 0.5px; margin: 24px 0 16px 0; border-left: 3px solid #3b82f6; padding-left: 8px; }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        
+        <div class="header">
+            <div>
+                <h1 class="title"><span class="indicator"></span>CULLERA - SANT ANTONI</h1>
+                <p class="station">RIBERA BAIXA, VALENCIA</p>
+            </div>
+            <div>
+                <div class="update-box">
+                    Última actualización
+                    <p id="last-update" class="update-time">--:--</p>
+                    <p id="last-date" class="update-time" style="font-size: 12px; opacity: 0.8; margin-top: 2px;">--/--/----</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- CONDICIONES EN TIEMPO REAL -->
+        <div class="section-subtitle">Condiciones en Tiempo Real</div>
+        <div class="grid-4">
+            <div class="card-main card-temp">
+                <span class="card-label label-temp">Temperatura</span>
+                <span class="value-large"><span id="curr-temp">--.-</span><span class="unit"> °C</span></span>
+            </div>
+
+            <div class="card-main card-hum">
+                <span class="card-label label-hum">Humedad</span>
+                <span class="value-large"><span id="curr-hum">--</span><span class="unit"> %</span></span>
+            </div>
+
+            <div class="card-main card-wind">
+                <span class="card-label label-wind">Viento (Dirección)</span>
+                <span class="value-large"><span id="curr-wind-deg">--</span><span class="unit">°</span><span id="curr-wind-dir" class="badge">--</span></span>
+            </div>
+
+            <div class="card-main card-wind-avg">
+                <span class="card-label label-wind">Velocidad</span>
+                <span class="value-large"><span id="curr-wind-avg">--.-</span><span class="unit"> km/h</span></span>
+            </div>
+
+            <div class="card-main card-bar">
+                <span class="card-label label-bar">Presión atmosférica</span>
+                <span class="value-large"><span id="curr-bar">----.-</span><span class="unit"> hPa</span></span>
+            </div>
+
+            <div class="card-main card-dew">
+                <span class="card-label label-temp">Punto de rocío</span>
+                <span class="value-large"><span id="curr-dew">--.-</span><span class="unit"> °C</span></span>
+            </div>
+
+            <div class="card-main card-chill">
+                <span class="card-label label-temp">Sensación térmica</span>
+                <span class="value-large"><span id="curr-chill">--.-</span><span class="unit"> °C</span></span>
+            </div>
+
+            <div class="card-main card-heat">
+                <span class="card-label label-temp">Índice de calor</span>
+                <span class="value-large"><span id="curr-heat">--.-</span><span class="unit"> °C</span></span>
+            </div>
+
+            <div class="card-main card-sun">
+                <span class="card-label label-sun">Radiación solar</span>
+                <span class="value-large"><span id="curr-sun">--</span><span class="unit"> W/m²</span></span>
+            </div>
+
+            <div class="card-main card-uv">
+                <span class="card-label label-sun">Índice UV</span>
+                <span class="value-large"><span id="curr-uvi">--.-</span></span>
+            </div>
+
+            <div class="card-main card-bar">
+                <span class="card-label label-bar">Tendencia presión</span>
+                <span class="value-large" style="font-size: 26px; margin-top: 24px;"><span id="curr-bar-trend">--</span></span>
+            </div>
+        </div>
+
+        <!-- EXTREMOS DEL DÍA -->
+        <div class="section-subtitle">Extremos del Día (Desde 00:00h)</div>
+        <div class="grid-4">
+            <div class="card-main card-temp">
+                <span class="card-label label-temp">Temperatura</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">MÁX</span><span id="ext-temp-max">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                        <span id="ext-temp-max-h" class="ext-time">--:--</span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">MÍN</span><span id="ext-temp-min">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                        <span id="ext-temp-min-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-hum">
+                <span class="card-label label-hum">Humedad</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">MÁX</span><span id="ext-hum-max">--</span><span class="unit" style="font-size:14px;"> %</span></span>
+                        <span id="ext-hum-max-h" class="ext-time">--:--</span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">MÍN</span><span id="ext-hum-min">--</span><span class="unit" style="font-size:14px;"> %</span></span>
+                        <span id="ext-hum-min-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-wind">
+                <span class="card-label label-wind">Racha Máxima</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span id="ext-wind-gust">--.-</span><span class="unit" style="font-size:14px;"> km/h</span><span id="ext-wind-dir" class="badge">--</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span style="font-size:12px; color:#94a3b8;">Media máx: <strong id="ext-wind-avg" style="color:#e2e8f0;">--.-</strong> km/h</span>
+                        <span id="ext-wind-gust-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-bar">
+                <span class="card-label label-bar">Presión</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val" style="font-size:21px;"><span class="ext-tag-max">MÁX</span><span id="ext-bar-max">----.-</span><span class="unit" style="font-size:13px;"> hPa</span></span>
+                        <span id="ext-bar-max-h" class="ext-time">--:--</span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val" style="font-size:21px;"><span class="ext-tag-min">MÍN</span><span id="ext-bar-min">----.-</span><span class="unit" style="font-size:13px;"> hPa</span></span>
+                        <span id="ext-bar-min-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-heat">
+                <span class="card-label label-temp">Índice Calor / Sensación</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">HEAT</span><span id="ext-heat-max">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                        <span id="ext-heat-max-h" class="ext-time">--:--</span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">CHILL</span><span id="ext-chill-min">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                        <span id="ext-chill-min-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+          
+            <div class="card-main card-dew">
+                <span class="card-label label-temp">Punto de Rocío</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">MÁX</span><span id="ext-dew-max">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                        <span id="ext-dew-max-h" class="ext-time">--:--</span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">MÍN</span><span id="ext-dew-min">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                        <span id="ext-dew-min-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-sun">
+                <span class="card-label label-sun">Radiación / UV Máx</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span id="ext-sun-max">--</span><span class="unit" style="font-size:14px;"> W/m²</span></span>
+                        <span id="ext-sun-max-h" class="ext-time">--:--</span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-max">UV</span><span id="ext-uv-max">--.-</span></span>
+                        <span id="ext-uv-max-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-rain-rate">
+                <span class="card-label label-rain">Intensidad Lluvia Máx</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span id="ext-rain-rate">--.-</span><span class="unit" style="font-size:14px;"> mm/h</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span style="font-size:12px; color:#94a3b8;">Hora pico</span>
+                        <span id="ext-rain-rate-h" class="ext-time">--:--</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PLUVIOMETRÍA Y EVAPOTRANSPIRACIÓN -->
+        <div class="section-subtitle">Lluvia y Evapotranspiración (ET)</div>
+        <div class="grid-4">
+            <div class="card-main card-rain">
+                <span class="card-label label-rain">Lluvia hoy</span>
+                <span class="value-large"><span id="curr-prec">--.-</span><span class="unit"> mm</span></span>
+            </div>
+
+            <div class="card-main card-rain-rate">
+                <span class="card-label label-rain">Intensidad actual</span>
+                <span class="value-large"><span id="curr-rain-rate">--.-</span><span class="unit"> mm/h</span></span>
+            </div>
+
+            <div class="card-main card-rain-storm">
+                <span class="card-label label-rain">Lluvia episodio</span>
+                <span class="value-large"><span id="curr-rain-storm">--.-</span><span class="unit"> mm</span></span>
+            </div>
+
+            <div class="card-main card-rain-totals">
+                <span class="card-label label-rain">Lluvia mes / año</span>
+                <span class="value-large" style="font-size: 30px;"><span id="curr-rain-month">--.-</span> / <span id="curr-rain-year">--.-</span><span class="unit" style="font-size: 16px;"> mm</span></span>
+            </div>
+
+            <div class="card-main card-et">
+                <span class="card-label label-et">ET diaria</span>
+                <span class="value-large"><span id="curr-et-day">--.---</span><span class="unit"> cm</span></span>
+            </div>
+
+            <div class="card-main card-et-totals">
+                <span class="card-label label-et">ET mes / año</span>
+                <span class="value-large" style="font-size: 30px;"><span id="curr-et-month">--.---</span> / <span id="curr-et-year">--.---</span><span class="unit" style="font-size: 16px;"> cm</span></span>
+            </div>
+        </div>
+
+
+        <!-- EXTREMOS DEL MES -->
+        <div class="section-subtitle">Extremos del Mes</div>
+        <div class="grid-4">
+            <div class="card-main card-temp">
+                <span class="card-label label-temp">Temperatura</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">MÁX</span><span id="mes-temp-max">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">MÍN</span><span id="mes-temp-min">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-hum">
+                <span class="card-label label-hum">Humedad</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">MÁX</span><span id="mes-hum-max">--</span><span class="unit" style="font-size:14px;"> %</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">MÍN</span><span id="mes-hum-min">--</span><span class="unit" style="font-size:14px;"> %</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-wind">
+                <span class="card-label label-wind">Racha Máxima</span>
+                <span class="value-large"><span id="mes-wind-max">--.-</span><span class="unit"> km/h</span></span>
+            </div>
+
+            <div class="card-main card-bar">
+                <span class="card-label label-bar">Presión</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val" style="font-size:21px;"><span class="ext-tag-max">MÁX</span><span id="mes-bar-max">----.-</span><span class="unit" style="font-size:13px;"> hPa</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val" style="font-size:21px;"><span class="ext-tag-min">MÍN</span><span id="mes-bar-min">----.-</span><span class="unit" style="font-size:13px;"> hPa</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-sun">
+                <span class="card-label label-sun">Radiación / UV Máx</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span id="mes-sun-max">--</span><span class="unit" style="font-size:14px;"> W/m²</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-max">UV</span><span id="mes-uv-max">--.-</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- EXTREMOS DEL AÑO -->
+        <div class="section-subtitle">Extremos del Año</div>
+        <div class="grid-4" style="margin-bottom: 0;">
+            <div class="card-main card-temp">
+                <span class="card-label label-temp">Temperatura</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">MÁX</span><span id="any-temp-max">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">MÍN</span><span id="any-temp-min">--.-</span><span class="unit" style="font-size:14px;"> °C</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-hum">
+                <span class="card-label label-hum">Humedad</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span class="ext-tag-max">MÁX</span><span id="any-hum-max">--</span><span class="unit" style="font-size:14px;"> %</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-min">MÍN</span><span id="any-hum-min">--</span><span class="unit" style="font-size:14px;"> %</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-wind">
+                <span class="card-label label-wind">Racha Máxima</span>
+                <span class="value-large"><span id="any-wind-max">--.-</span><span class="unit"> km/h</span></span>
+            </div>
+
+            <div class="card-main card-bar">
+                <span class="card-label label-bar">Presión</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val" style="font-size:21px;"><span class="ext-tag-max">MÁX</span><span id="any-bar-max">----.-</span><span class="unit" style="font-size:13px;"> hPa</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val" style="font-size:21px;"><span class="ext-tag-min">MÍN</span><span id="any-bar-min">----.-</span><span class="unit" style="font-size:13px;"> hPa</span></span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-main card-sun">
+                <span class="card-label label-sun">Radiación / UV Máx</span>
+                <div>
+                    <div class="ext-row">
+                        <span class="ext-val"><span id="any-sun-max">--</span><span class="unit" style="font-size:14px;"> W/m²</span></span>
+                    </div>
+                    <div class="ext-row" style="margin-top:6px;">
+                        <span class="ext-val"><span class="ext-tag-max">UV</span><span id="any-uv-max">--.-</span></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+    </div>
+
+    <script>
+        const HOST_URL = ["https:/", "meteotetuan.w5.lt", "cullera"].join("/");
+        const PROXY_URL = HOST_URL + "/cullera_proxy.php";
+        const EXTREMOS_URL = HOST_URL + "/cullera_extremos_proxy.php";
+        const HISTORICOS_URL = HOST_URL + "/datoscullera.php";
+
+        const fToC = (f) => f !== null && f !== undefined ? ((f - 32) * 5 / 9).toFixed(1) : "--.-";
+        const mphToKmh = (mph) => mph !== null && mph !== undefined ? (mph * 1.60934).toFixed(1) : "--.-";
+        const inhgToHpa = (inhg) => inhg !== null && inhg !== undefined ? (inhg * 33.8639).toFixed(1) : "----.-";
+        const inchesToMm = (inches, decimals = 1) => inches !== null && inches !== undefined ? (inches * 25.4).toFixed(decimals) : "--.-";
+
+        function obtenerCardinales(grados) {
+            if (grados === null || grados === undefined) return "--";
+            const direcciones = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSO", "SO", "OSO", "O", "ONO", "NO", "NNO"];
+            const indice = Math.round(grados / 22.5) % 16;
+            return direcciones[indice];
+        }
+
+        function calcularTendenciaBar(valor) {
+            if (valor > 0) return "▲ Subiendo";
+            if (valor < 0) return "▼ Bajando";
+            return "═ Estable";
+        }
+
+        function notificarAlturaAWebPrincipal() {
+            const contenedor = document.querySelector('.container');
+            if (contenedor) {
+                const alturaReal = contenedor.offsetHeight;
+                window.parent.postMessage({ dashboardHeight: alturaReal }, "*");
+            }
+        }
+
+        async function fetchWeatherData() {
+            try {
+                const response = await fetch(PROXY_URL);
+                if (!response.ok) throw new Error("Fallo de comunicación con el proxy");
+                
+                const data = await response.json();
+                if (!data.sensors || data.sensors.length === 0 || !data.sensors[0].data || data.sensors[0].data.length === 0) {
+                    throw new Error("Estructura de datos vacía o incorrecta");
+                }
+                
+                const weather = data.sensors[0].data[0];
+
+                const fechaActualizacion = new Date(weather.ts * 1000);
+                const horas = String(fechaActualizacion.getHours()).padStart(2, '0');
+                const minutos = String(fechaActualizacion.getMinutes()).padStart(2, '0');
+                document.getElementById('last-update').textContent = `${horas}:${minutos}`;
+                
+                const dia = String(fechaActualizacion.getDate()).padStart(2, '0');
+                const mes = String(fechaActualizacion.getMonth() + 1).padStart(2, '0');
+                const anio = fechaActualizacion.getFullYear();
+                document.getElementById('last-date').textContent = `${dia}/${mes}/${anio}`;
+
+                document.getElementById('curr-temp').textContent = fToC(weather.temp_out);
+                document.getElementById('curr-hum').textContent = weather.hum_out !== null ? weather.hum_out : "--";
+                document.getElementById('curr-wind-deg').textContent = weather.wind_dir !== null ? weather.wind_dir : "--";
+                document.getElementById('curr-wind-dir').textContent = obtenerCardinales(weather.wind_dir);
+                document.getElementById('curr-wind-avg').textContent = mphToKmh(weather.wind_speed_10_min_avg);
+                document.getElementById('curr-bar').textContent = inhgToHpa(weather.bar);
+                document.getElementById('curr-dew').textContent = fToC(weather.dew_point);
+                document.getElementById('curr-chill').textContent = fToC(weather.wind_chill);
+                document.getElementById('curr-heat').textContent = fToC(weather.heat_index);
+                document.getElementById('curr-sun').textContent = weather.solar_rad !== null ? weather.solar_rad : "--";
+                document.getElementById('curr-uvi').textContent = weather.uv !== null ? weather.uv.toFixed(1) : "--.-";
+                document.getElementById('curr-bar-trend').textContent = calcularTendenciaBar(weather.bar_trend);
+                
+                document.getElementById('curr-prec').textContent = (weather.rain_day_mm || 0).toFixed(1);
+                document.getElementById('curr-rain-rate').textContent = (weather.rain_rate_mm || 0).toFixed(1);
+                document.getElementById('curr-rain-storm').textContent = (weather.rain_storm_mm || 0).toFixed(1);
+                document.getElementById('curr-rain-month').textContent = (weather.rain_month_mm || 0).toFixed(1);
+                document.getElementById('curr-rain-year').textContent = (weather.rain_year_mm || 0).toFixed(1);
+                
+                document.getElementById('curr-et-day').textContent = inchesToMm(weather.et_day, 3);
+                document.getElementById('curr-et-month').textContent = inchesToMm(weather.et_month, 3);
+                document.getElementById('curr-et-year').textContent = inchesToMm(weather.et_year, 3);
+
+                setTimeout(notificarAlturaAWebPrincipal, 300);
+
+            } catch (error) {
+                console.error('Error cargando datos actuales:', error);
+                document.getElementById('last-update').innerHTML = `<span style="color:#f87171; font-size:12px;">ERR</span>`;
+            }
+        }
+
+        async function fetchExtremosData() {
+            try {
+                const response = await fetch(EXTREMOS_URL);
+                if (!response.ok) throw new Error("Error cargando extremos");
+                const ext = await response.json();
+
+                const fmt = (val, dec = 1) => (val !== null && val !== undefined) ? Number(val).toFixed(dec) : "--.-";
+                const fmtInt = (val) => (val !== null && val !== undefined) ? Math.round(val) : "--";
+                const fmtHora = (h) => h ? h : "--:--";
+
+                document.getElementById('ext-temp-max').textContent = fmt(ext.temperatura_exterior_c?.max);
+                document.getElementById('ext-temp-max-h').textContent = fmtHora(ext.temperatura_exterior_c?.hora_max);
+                document.getElementById('ext-temp-min').textContent = fmt(ext.temperatura_exterior_c?.min);
+                document.getElementById('ext-temp-min-h').textContent = fmtHora(ext.temperatura_exterior_c?.hora_min);
+
+                document.getElementById('ext-hum-max').textContent = fmtInt(ext.humedad_exterior_pct?.max);
+                document.getElementById('ext-hum-max-h').textContent = fmtHora(ext.humedad_exterior_pct?.hora_max);
+                document.getElementById('ext-hum-min').textContent = fmtInt(ext.humedad_exterior_pct?.min);
+                document.getElementById('ext-hum-min-h').textContent = fmtHora(ext.humedad_exterior_pct?.hora_min);
+
+                document.getElementById('ext-wind-gust').textContent = fmt(ext.viento_kmh?.racha_max);
+                document.getElementById('ext-wind-gust-h').textContent = fmtHora(ext.viento_kmh?.hora_racha);
+                document.getElementById('ext-wind-dir').textContent = obtenerCardinales(ext.viento_kmh?.direccion_racha);
+                document.getElementById('ext-wind-avg').textContent = fmt(ext.viento_kmh?.media_max);
+
+                document.getElementById('ext-bar-max').textContent = fmt(ext.presion_hpa?.max);
+                document.getElementById('ext-bar-max-h').textContent = fmtHora(ext.presion_hpa?.hora_max);
+                document.getElementById('ext-bar-min').textContent = fmt(ext.presion_hpa?.min);
+                document.getElementById('ext-bar-min-h').textContent = fmtHora(ext.presion_hpa?.hora_min);
+
+                document.getElementById('ext-heat-max').textContent = fmt(ext.sensacion_termica_c?.max_bochorno);
+                document.getElementById('ext-heat-max-h').textContent = fmtHora(ext.sensacion_termica_c?.hora_max);
+                document.getElementById('ext-chill-min').textContent = fmt(ext.sensacion_termica_c?.min_frio);
+                document.getElementById('ext-chill-min-h').textContent = fmtHora(ext.sensacion_termica_c?.hora_min);
+
+                document.getElementById('ext-dew-max').textContent = fmt(ext.punto_rocio_c?.max);
+                document.getElementById('ext-dew-max-h').textContent = fmtHora(ext.punto_rocio_c?.hora_max);
+                document.getElementById('ext-dew-min').textContent = fmt(ext.punto_rocio_c?.min);
+                document.getElementById('ext-dew-min-h').textContent = fmtHora(ext.punto_rocio_c?.hora_min);
+
+                document.getElementById('ext-sun-max').textContent = fmtInt(ext.radiacion_solar_wm2?.max);
+                document.getElementById('ext-sun-max-h').textContent = fmtHora(ext.radiacion_solar_wm2?.hora_max);
+                document.getElementById('ext-uv-max').textContent = fmt(ext.indice_uv?.max);
+                document.getElementById('ext-uv-max-h').textContent = fmtHora(ext.indice_uv?.hora_max);
+
+                document.getElementById('ext-rain-rate').textContent = fmt(ext.lluvia_mm?.intensidad_max_mmh);
+                document.getElementById('ext-rain-rate-h').textContent = (ext.lluvia_mm?.intensidad_max_mmh > 0) ? fmtHora(ext.lluvia_mm?.hora_intensidad_max) : "--:--";
+
+                setTimeout(notificarAlturaAWebPrincipal, 300);
+
+            } catch (error) {
+                console.error('Error cargando extremos del día:', error);
+            }
+        }
+
+
+        async function fetchHistoricosData() {
+            try {
+                const response = await fetch(HISTORICOS_URL);
+                if (!response.ok) throw new Error("Error cargando extremos mensuales/anuales");
+                const data = await response.json();
+
+                const fmt = (val, dec = 1) => (val !== null && val !== undefined && val !== "") ? Number(val).toFixed(dec) : "--.-";
+                const fmtInt = (val) => (val !== null && val !== undefined && val !== "") ? Math.round(Number(val)) : "--";
+
+                if (data.dades_mes) {
+                    const m = data.dades_mes;
+                    document.getElementById('mes-temp-max').textContent = fmt(m.TMax_m);
+                    document.getElementById('mes-temp-min').textContent = fmt(m.TMin_m);
+                    document.getElementById('mes-hum-max').textContent = fmtInt(m.HMax_m);
+                    document.getElementById('mes-hum-min').textContent = fmtInt(m.HMin_m);
+                    document.getElementById('mes-wind-max').textContent = fmt(m.VMax_m);
+                    document.getElementById('mes-bar-max').textContent = fmt(m.PMax_m);
+                    document.getElementById('mes-bar-min').textContent = fmt(m.PMin_m);
+                    document.getElementById('mes-sun-max').textContent = fmtInt(m.RMax_m);
+                    document.getElementById('mes-uv-max').textContent = fmt(m.UVMax_m);
+                }
+
+                if (data.dades_any) {
+                    const a = data.dades_any;
+                    document.getElementById('any-temp-max').textContent = fmt(a.TMax_a);
+                    document.getElementById('any-temp-min').textContent = fmt(a.TMin_a);
+                    document.getElementById('any-hum-max').textContent = fmtInt(a.HMax_a);
+                    document.getElementById('any-hum-min').textContent = fmtInt(a.HMin_a);
+                    document.getElementById('any-wind-max').textContent = fmt(a.VMax_a);
+                    document.getElementById('any-bar-max').textContent = fmt(a.PMax_a);
+                    document.getElementById('any-bar-min').textContent = fmt(a.PMin_a);
+                    document.getElementById('any-sun-max').textContent = fmtInt(a.RMax_a);
+                    document.getElementById('any-uv-max').textContent = fmt(a.UVMax_a);
+                }
+
+                setTimeout(notificarAlturaAWebPrincipal, 300);
+
+            } catch (error) {
+                console.error('Error cargando extremos mensuales y anuales:', error);
+            }
+        }
+
+        fetchWeatherData();
+        fetchExtremosData();
+        fetchHistoricosData();
+
+        setInterval(fetchWeatherData, 60000);
+        setInterval(fetchExtremosData, 600000);
+        setInterval(fetchHistoricosData, 600000);
+
+        window.addEventListener("load", () => setTimeout(notificarAlturaAWebPrincipal, 500));
+        window.addEventListener("resize", notificarAlturaAWebPrincipal);
+    </script>
+</body>
+</html>
